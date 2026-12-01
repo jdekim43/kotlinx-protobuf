@@ -16,7 +16,7 @@ import io.kotest.matchers.string.shouldNotContain
  */
 class JavaOutputWiringTest : StringSpec({
 
-    val androidSdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+    val androidSdk = TestProject.ANDROID_SDK
 
     /** A Kotlin file that only compiles if kotlinc can see the classes protoc-gen-java emitted. */
     val usesJavaClasses = """
@@ -24,33 +24,6 @@ class JavaOutputWiringTest : StringSpec({
 
         fun hello(): ByteArray = demo.v1.Greeter.HelloRequest.newBuilder().setName("x").build().toByteArray()
     """.trimIndent()
-
-    fun TestProject.withGoogleRepository() = write(
-        "settings.gradle.kts",
-        """
-        pluginManagement {
-            repositories {
-                mavenLocal()
-                google()
-                mavenCentral()
-                gradlePluginPortal()
-            }
-        }
-        dependencyResolutionManagement {
-            repositories {
-                mavenLocal()
-                google()
-                mavenCentral()
-            }
-        }
-        rootProject.name = "test-project"
-        """.trimIndent(),
-    )
-
-    fun TestProject.withAndroidSdk() {
-        withGoogleRepository()
-        write("local.properties", "sdk.dir=${androidSdk!!.replace("\\", "\\\\")}")
-    }
 
     fun multiplatformProject(targets: String, javaBuiltin: String = """builtin("java")"""): TestProject =
         TestProject(tempdir()).apply {

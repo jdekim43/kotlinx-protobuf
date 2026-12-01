@@ -45,6 +45,32 @@ class TestProject(val root: File) {
 
     fun file(path: String): File = root.resolve(path)
 
+    /** Points the build at the Android SDK; only call it where [ANDROID_SDK] is set. */
+    fun withAndroidSdk() {
+        write(
+            "settings.gradle.kts",
+            """
+            pluginManagement {
+                repositories {
+                    mavenLocal()
+                    google()
+                    mavenCentral()
+                    gradlePluginPortal()
+                }
+            }
+            dependencyResolutionManagement {
+                repositories {
+                    mavenLocal()
+                    google()
+                    mavenCentral()
+                }
+            }
+            rootProject.name = "test-project"
+            """.trimIndent(),
+        )
+        write("local.properties", "sdk.dir=${ANDROID_SDK!!.replace("\\", "\\\\")}")
+    }
+
     fun build(vararg arguments: String): BuildResult = runner(*arguments).build()
 
     fun buildAndFail(vararg arguments: String): BuildResult = runner(*arguments).buildAndFail()
@@ -59,6 +85,12 @@ class TestProject(val root: File) {
         .apply { gradleVersion?.let { withGradleVersion(it) } }
 
     companion object {
+
+        /**
+         * The Android SDK, when the machine has one — as the GitHub-hosted Ubuntu runners do. Tests that
+         * build an Android target only run where this is set.
+         */
+        val ANDROID_SDK: String? = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
 
         /** A proto with a one-of, a repeated field and a proto3 `optional`, to exercise the tricky bits. */
         val GREETER_PROTO = """
