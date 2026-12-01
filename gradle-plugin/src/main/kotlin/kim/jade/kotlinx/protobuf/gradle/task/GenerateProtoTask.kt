@@ -1,5 +1,6 @@
 package kim.jade.kotlinx.protobuf.gradle.task
 
+import java.io.File
 import javax.inject.Inject
 import kim.jade.kotlinx.protobuf.gradle.GeneratorSpec
 import kim.jade.kotlinx.protobuf.gradle.internal.ProtoPaths
@@ -14,10 +15,11 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.SkipWhenEmpty
-import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.OutputDirectories
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
@@ -67,8 +69,25 @@ abstract class GenerateProtoTask : DefaultTask() {
     @get:Nested
     abstract val generators: ListProperty<GeneratorSpec>
 
-    @get:OutputDirectory
+    /**
+     * Root the generators' subdirectories live under.
+     *
+     * Not an output itself, for the reason [GenerateProtoDescriptorSetTask.protocOutputDirectory] gives:
+     * [outputDirectories] declares the subdirectories instead.
+     */
+    @get:Internal
     abstract val outputDirectory: DirectoryProperty
+
+    /** Each generator's subdirectory, keyed by its name; generators may share one. */
+    @get:OutputDirectories
+    val outputDirectories: Map<String, File>
+        get() {
+            val root = outputDirectory.get()
+            return generators.get()
+                .map { it.outputSubDirectory.getOrElse(it.name) }
+                .distinct()
+                .associateWith { root.dir(it).asFile }
+        }
 
     @get:Inject
     protected abstract val workerExecutor: WorkerExecutor

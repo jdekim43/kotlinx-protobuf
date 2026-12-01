@@ -1,5 +1,6 @@
 package kim.jade.kotlinx.protobuf.gradle.task
 
+import java.io.File
 import javax.inject.Inject
 import kim.jade.kotlinx.protobuf.gradle.ProtocPluginSpec
 import kim.jade.kotlinx.protobuf.gradle.ProtocBuiltinSpec
@@ -15,9 +16,10 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.Optional
-import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.OutputDirectories
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -70,9 +72,27 @@ abstract class GenerateProtoDescriptorSetTask : DefaultTask() {
     @get:Optional
     abstract val descriptorSet: RegularFileProperty
 
-    /** Root for builtin and protoc plugin output; each gets a subdirectory named after it. */
-    @get:OutputDirectory
+    /**
+     * Root for builtin and protoc plugin output; each gets a subdirectory named after it.
+     *
+     * Not an output itself — [protocOutputDirectories] declares the subdirectories instead. AGP's Kotlin
+     * multiplatform library plugin reads `<parent>/baselineProfiles` next to every Kotlin source directory,
+     * so a declared root would make that a read inside this task's output, with no dependency on it.
+     */
+    @get:Internal
     abstract val protocOutputDirectory: DirectoryProperty
+
+    /** The directory of each enabled builtin and plugin, keyed so the names cannot collide. */
+    @get:OutputDirectories
+    val protocOutputDirectories: Map<String, File>
+        get() {
+            val root = protocOutputDirectory.get()
+            val builtinDirectories = builtins.get().filter { it.enabled.get() }
+                .associate { "builtin.${it.name}" to root.dir(it.name).asFile }
+            val pluginDirectories = protocPlugins.get().filter { it.enabled.get() }
+                .associate { "plugin.${it.name}" to root.dir(it.name).asFile }
+            return builtinDirectories + pluginDirectories
+        }
 
     @get:Inject
     protected abstract val execOperations: ExecOperations
